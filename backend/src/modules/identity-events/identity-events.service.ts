@@ -43,4 +43,12 @@ export class IdentityEventsService {
 
     return query.getMany();
   }
+
+  findByUser(userId: string, limit = 50) {
+    return this.eventsRepository.find({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+      take: Math.min(limit, 500),
+    });
+  }
 }

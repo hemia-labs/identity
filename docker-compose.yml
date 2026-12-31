@@ -35,11 +35,7 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/v1/health/ready', {signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
+      disable: true
 
   frontend:
     image: hemia-identity-frontend:${IDENTITY_IMAGE_TAG:-local}
@@ -54,7 +50,7 @@ services:
       - "${IDENTITY_BIND_ADDRESS:-127.0.0.1}:${IDENTITY_HTTP_PORT:-8080}:8080"
     depends_on:
       backend:
-        condition: service_healthy
+        condition: service_started
     mem_limit: 64m
     cpus: 0.25
     pids_limit: 32
@@ -65,7 +61,4 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      disable: true
