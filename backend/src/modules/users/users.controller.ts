@@ -15,12 +15,16 @@ import { IdentityAdminGuard } from '../../common/guards/identity-admin.guard';
 import { CreateUserDto } from './dtos/create-user.dto';
 import { UpdateUserDto } from './dtos/update-user.dto';
 import { UserStatus } from './entities/user.entity';
+import { UserDetailsService } from './user-details.service';
 import { UsersService } from './users.service';
 
 @Controller('users')
 @UseGuards(IdentityAdminGuard)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly userDetailsService: UserDetailsService,
+  ) {}
 
   @Post()
   @AdminAction('identity.users.create')
@@ -40,6 +44,21 @@ export class UsersController {
   async findAll() {
     const users = await this.usersService.findAll();
     return users.map((user) => this.usersService.toPublicUser(user));
+  }
+
+  @Get(':id/sessions/:sessionId')
+  @AdminAction('identity.users.read')
+  async findSession(
+    @Param('id') id: string,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.userDetailsService.findSession(id, sessionId);
+  }
+
+  @Get(':id/details')
+  @AdminAction('identity.users.read')
+  async findDetails(@Param('id') id: string) {
+    return this.userDetailsService.findByUser(id);
   }
 
   @Get(':id')
