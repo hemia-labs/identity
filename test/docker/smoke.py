@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
         run('run', '--rm', '--no-deps', 'backend', 'node',
             'dist/src/database/seeds/run-seeds.js', capture=True)
         check_http('backend', '/api/v1/health/ready', "r.status===200 && body.status==='ok'")
-        run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90')
+        run('up', '-d', '--no-build')
         wait_ready()
         for path in ['/api/v1/health/ready', '/.well-known/openid-configuration',
                      '/.well-known/jwks.json']:
@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
             for image in [args.rollback_image, candidate]:
                 overrides['services']['backend']['image'] = image
                 override.write_text(json.dumps(overrides))
-                run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90')
+                run('up', '-d', '--no-build')
                 wait_ready()
                 check_http('frontend', '/api/v1/health/ready', "r.status===200 && body.status==='ok'")
                 check_http('frontend', '/.well-known/openid-configuration',
