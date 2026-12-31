@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
 import urllib.request
 
 
@@ -118,11 +119,20 @@ def perform(root, bundle, operation, acknowledge_schema=False, backup_confirmed=
 
     def start(directory):
         compose(directory, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120')
-        compose(directory, 'exec', '-T', 'backend', 'node', '-e',
-            "(async()=>{for(const p of ['/api/v1/health/ready','/.well-known/openid-configuration','/.well-known/jwks.json']){"
-            "const r=await fetch('http://frontend:8080'+p,{signal:AbortSignal.timeout(10000)});"
-            "if(!r.ok)throw Error('Identity probe failed: '+p+' '+r.status)}})()"
-            ".catch(e=>{console.error(e.message);process.exit(1)})")
+        # Without recurring Docker checks, wait for readiness only during deployment.
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                compose(directory, 'exec', '-T', 'backend', 'node', '-e',
+                    "(async()=>{for(const p of ['/api/v1/health/ready','/.well-known/openid-configuration','/.well-known/jwks.json']){"
+                    "const r=await fetch('http://frontend:8080'+p,{signal:AbortSignal.timeout(10000)});"
+                    "if(!r.ok)throw Error('Identity probe failed: '+p+' '+r.status)}})()"
+                    ".catch(e=>{console.error(e.message);process.exit(1)})")
+                break
+            except subprocess.CalledProcessError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
         for path in ['/api/v1/health/ready', '/.well-known/openid-configuration', '/.well-known/jwks.json']:
             request = urllib.request.Request(public_url + path, headers={
                 'User-Agent': 'Hemia-Identity-Deploy/1.0',

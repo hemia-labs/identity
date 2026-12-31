@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
 
     def check_http(service, path, assertion, quiet_failure=False):
         port = 4000 if service == 'backend' else 8080
-        script = (f"fetch('http://127.0.0.1:{port}{path}').then(async r=>{{"
+        script = (f"fetch('http://127.0.0.1:{port}{path}',{{signal:AbortSignal.timeout(5000)}}).then(async r=>{{"
                   f"const body=await r.json(); if(!({assertion})) throw Error(JSON.stringify(body));"
                   "}).catch(e=>{console.error(e);process.exit(1)})")
         # Node is available only in backend; frontend checks go through Docker DNS.
@@ -74,6 +74,18 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
             script = script.replace('127.0.0.1', 'frontend')
         run('exec', '-T', 'backend', 'node', '-e', script,
             capture=True, quiet_failure=quiet_failure)
+
+    def wait_ready():
+        deadline = time.monotonic() + 120
+        while True:
+            try:
+                check_http('frontend', '/api/v1/health/ready',
+                           "r.status===200 && body.status==='ok'", quiet_failure=True)
+                return
+            except subprocess.CalledProcessError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(1)
 
     try:
         print(run('run', '--rm', '--no-deps', 'backend', 'node', '-e',
@@ -99,6 +111,7 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
             'dist/src/database/seeds/run-seeds.js', capture=True)
         check_http('backend', '/api/v1/health/ready', "r.status===200 && body.status==='ok'")
         run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90')
+        wait_ready()
         for path in ['/api/v1/health/ready', '/.well-known/openid-configuration',
                      '/.well-known/jwks.json']:
             check_http('frontend', path, 'r.status===200')
@@ -127,6 +140,7 @@ with tempfile.TemporaryDirectory(prefix='identity-docker-') as directory:
                 overrides['services']['backend']['image'] = image
                 override.write_text(json.dumps(overrides))
                 run('up', '-d', '--no-build', '--wait', '--wait-timeout', '90')
+                wait_ready()
                 check_http('frontend', '/api/v1/health/ready', "r.status===200 && body.status==='ok'")
                 check_http('frontend', '/.well-known/openid-configuration',
                            "r.status===200 && body.issuer==='https://id.example.test'")
